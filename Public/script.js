@@ -62,10 +62,17 @@ function initThreeCanvas() {
     camera.position.z = 24;
 
     // Renderer
-    const renderer = new THREE.WebGLRenderer({
-        alpha: true,
-        antialias: true
-    });
+    let renderer;
+
+    try {
+        renderer = new THREE.WebGLRenderer({
+            alpha: true,
+            antialias: true
+        });
+    } catch (err) {
+        console.warn("WebGL available nahi hai, 3D skip kiya:", err.message);
+        return;
+    }
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
