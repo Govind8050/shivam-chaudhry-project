@@ -13,6 +13,8 @@ require("./models/Customer");
 require("./models/Admin");
 require("./models/Order");
 require("./models/Address");
+require("./models/User");
+require("./models/OwnerLog");
 const seedAdmin = require("./models/seedAdmin");
 
 const app = express();
@@ -69,7 +71,9 @@ async function ensureOrderColumns() {
 sequelize.authenticate()
   .then(() => {
     console.log("✅ MySQL Connected");
-    return sequelize.sync();      // admins, customers, orders tables ban jayengi
+    // Existing tables ko recreate nahi karta; missing tables aur columns banata hai
+    // aur model ke definition ke according existing columns ko modify karta hai.
+    return sequelize.sync({ alter: true });
   })
   .then(() => ensureOrderColumns())  // orders ke tracking/cancel columns + purane orders ka status
   .then(() => seedAdmin())        // fixed admin row
