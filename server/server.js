@@ -73,7 +73,7 @@ sequelize.authenticate()
     console.log("✅ MySQL Connected");
     // Existing tables ko recreate nahi karta; missing tables aur columns banata hai
     // aur model ke definition ke according existing columns ko modify karta hai.
-    return sequelize.sync({ alter: true });
+    return sequelize.sync();
   })
   .then(() => ensureOrderColumns())  // orders ke tracking/cancel columns + purane orders ka status
   .then(() => seedAdmin())        // fixed admin row
