@@ -70,9 +70,73 @@ function initThreeCanvas() {
             antialias: true
         });
     } catch (err) {
-        console.warn("WebGL available nahi hai, 3D skip kiya:", err.message);
+        console.warn("WebGL is not available , skip 3D :", err.message);
+        drawKnot2D(container);
         return;
     }
+
+
+    // WebGL na ho to normal 2D canvas par rotating knot banata hai
+function drawKnot2D(container) {
+
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    container.innerHTML = "";
+    container.appendChild(canvas);
+
+    let t = 0;
+
+    function frame() {
+
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+
+        if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+        }
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.strokeStyle = "rgba(0, 217, 255, 0.6)";
+
+        const cosX = Math.cos(t * 0.5), sinX = Math.sin(t * 0.5);
+        const cosY = Math.cos(t), sinY = Math.sin(t);
+
+        for (let k = 0; k < 14; k++) {
+
+            const v = (k / 14) * Math.PI * 2;
+            ctx.beginPath();
+
+            for (let i = 0; i <= 160; i++) {
+
+                const u = (i / 160) * Math.PI * 4;
+                const r = 4 * (2 + Math.cos(1.5 * u)) + 2.5 * Math.cos(v + u);
+
+                const x = r * Math.cos(u);
+                const y = r * Math.sin(u);
+                const z = 4 * Math.sin(1.5 * u) + 2.5 * Math.sin(v + u);
+
+                const y1 = y * cosX - z * sinX;
+                const z1 = y * sinX + z * cosX;
+                const x2 = x * cosY + z1 * sinY;
+                const z2 = z1 * cosY - x * sinY;
+
+                const scale = (h * 0.78) / (24 - z2 * 0.6);
+
+                ctx.lineTo(w / 2 + x2 * scale, h / 2 + y1 * scale);
+            }
+
+            ctx.stroke();
+        }
+
+        t += 0.01;
+        requestAnimationFrame(frame);
+    }
+
+    frame();
+}
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
