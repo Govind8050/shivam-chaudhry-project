@@ -35,49 +35,7 @@ document.addEventListener("DOMContentLoaded", () => {
 function initThreeCanvas() {
 
     const container = document.getElementById("canvas-container");
-
-    if (!container || typeof THREE === "undefined") return;
-
-    // Container ki actual width and height
-    const getSize = () => ({
-        width: container.clientWidth,
-        height: container.clientHeight
-    });
-
-    const { width, height } = getSize();
-
-    if (width === 0 || height === 0) return;
-
-    // Scene
-    const scene = new THREE.Scene();
-
-    // Camera
-    const camera = new THREE.PerspectiveCamera(
-        65,
-        width / height,
-        0.1,
-        1000
-    );
-
-    camera.position.z = 24;
-
-    // Renderer
-    let renderer;
-
-    try {
-        renderer = new THREE.WebGLRenderer({
-            alpha: true,
-            antialias: true
-        });
-    } catch (err) {
-        console.warn("WebGL is not available , skip 3D :", err.message);
-        drawKnot2D(container);
-        return;
-    }
-
-
-    // WebGL na ho to normal 2D canvas par rotating knot banata hai
-function drawKnot2D(container) {
+    if (!container) return;
 
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
@@ -86,114 +44,110 @@ function drawKnot2D(container) {
     container.innerHTML = "";
     container.appendChild(canvas);
 
-    let t = 0;
+    const R = 8, TUBE = 2.5, SEG = 120, RAD = 16, P = 2, Q = 3;
 
-    function frame() {
+    // Knot ki beech wali line ka ek point
+    const curve = u => {
+        const a = (Q / P) * u;
+        const r = R * (2 + Math.cos(a)) * 0.5;
+        return [r * Math.cos(u), r * Math.sin(u), R * Math.sin(a) * 0.5];
+    };
 
-        const w = container.clientWidth;
-        const h = container.clientHeight;
+    const cross = (a, b) => [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]
+    ];
 
-        if (canvas.width !== w || canvas.height !== h) {
-            canvas.width = w;
-            canvas.height = h;
+    const unit = a => {
+        const len = Math.hypot(...a) || 1;
+        return a.map(n => n / len);
+    };
+
+    // Saare points ek baar bana lete hain
+    const points = [];
+
+    for (let i = 0; i <= SEG; i++) {
+
+        const u = (i / SEG) * P * Math.PI * 2;
+        const p1 = curve(u);
+        const p2 = curve(u + 0.01);
+
+        const t = p2.map((n, k) => n - p1[k]);
+        let n = p2.map((val, k) => val + p1[k]);
+        const b = unit(cross(t, n));
+        n = unit(cross(b, t));
+
+        for (let j = 0; j <= RAD; j++) {
+            const v = (j / RAD) * Math.PI * 2;
+            const cx = -TUBE * Math.cos(v);
+            const cy = TUBE * Math.sin(v);
+            points.push(p1.map((val, k) => val + cx * n[k] + cy * b[k]));
         }
-
-        ctx.clearRect(0, 0, w, h);
-        ctx.strokeStyle = "rgba(0, 217, 255, 0.6)";
-
-        const cosX = Math.cos(t * 0.5), sinX = Math.sin(t * 0.5);
-        const cosY = Math.cos(t), sinY = Math.sin(t);
-
-        for (let k = 0; k < 14; k++) {
-
-            const v = (k / 14) * Math.PI * 2;
-            ctx.beginPath();
-
-            for (let i = 0; i <= 160; i++) {
-
-                const u = (i / 160) * Math.PI * 4;
-                const r = 4 * (2 + Math.cos(1.5 * u)) + 2.5 * Math.cos(v + u);
-
-                const x = r * Math.cos(u);
-                const y = r * Math.sin(u);
-                const z = 4 * Math.sin(1.5 * u) + 2.5 * Math.sin(v + u);
-
-                const y1 = y * cosX - z * sinX;
-                const z1 = y * sinX + z * cosX;
-                const x2 = x * cosY + z1 * sinY;
-                const z2 = z1 * cosY - x * sinY;
-
-                const scale = (h * 0.78) / (24 - z2 * 0.6);
-
-                ctx.lineTo(w / 2 + x2 * scale, h / 2 + y1 * scale);
-            }
-
-            ctx.stroke();
-        }
-
-        t += 0.01;
-        requestAnimationFrame(frame);
     }
 
-    frame();
-}
+    let rotX = 0, rotY = 0;
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(width, height);
-    renderer.setClearColor(0x000000, 0);
-
-    container.innerHTML = "";
-    container.appendChild(renderer.domElement);
-
-    // 3D Torus Knot
-    const geometry = new THREE.TorusKnotGeometry(
-        8, 2.5, 120, 16
-    );
-
-    const material = new THREE.MeshBasicMaterial({
-        color: 0x00d9ff,
-        wireframe: true
-    });
-
-    const knot = new THREE.Mesh(geometry, material);
-
-    scene.add(knot);
-
-    // Animation
     function animate() {
 
         requestAnimationFrame(animate);
 
-        knot.rotation.x += 0.005;
-        knot.rotation.y += 0.01;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (!w || !h) return;
 
-        renderer.render(scene, camera);
+        const dpr = Math.min(window.devicePixelRatio, 2);
+
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+            canvas.width = Math.round(w * dpr);
+            canvas.height = Math.round(h * dpr);
+        }
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        rotX += 0.005;
+        rotY += 0.01;
+
+        const cx = Math.cos(rotX), sx = Math.sin(rotX);
+        const cy = Math.cos(rotY), sy = Math.sin(rotY);
+
+        // Camera: fov 65, z = 24
+        const focal = (h / 2) / Math.tan(32.5 * Math.PI / 180);
+
+        const screen = points.map(([x, y, z]) => {
+            const x1 = x * cy + z * sy;
+            const z1 = z * cy - x * sy;
+            const y2 = y * cx - z1 * sx;
+            const z2 = y * sx + z1 * cx;
+            const s = focal / (24 - z2);
+            return [w / 2 + x1 * s, h / 2 - y2 * s];
+        });
+
+        const line = (a, b) => {
+            ctx.moveTo(...screen[a]);
+            ctx.lineTo(...screen[b]);
+        };
+
+        ctx.beginPath();
+
+        for (let i = 0; i < SEG; i++) {
+            for (let j = 0; j < RAD; j++) {
+                const a = i * (RAD + 1) + j;
+                const next = a + RAD + 1;
+                line(a, a + 1);        // gol ring
+                line(a, next);         // lambai wali line
+                line(next, a + 1);     // tirchi line (triangle)
+            }
+        }
+
+        ctx.strokeStyle = "#00d9ff";
+        ctx.lineWidth = 1;
+        ctx.stroke();
     }
 
     animate();
-
-    // Responsive resize
-    function resizeCanvas() {
-
-        const newWidth = container.clientWidth;
-        const newHeight = container.clientHeight;
-
-        if (newWidth === 0 || newHeight === 0) return;
-
-        renderer.setSize(newWidth, newHeight);
-
-        camera.aspect = newWidth / newHeight;
-        camera.updateProjectionMatrix();
-    }
-
-    window.addEventListener("resize", resizeCanvas);
-
-    // Container size changes ko bhi detect karega
-    const resizeObserver = new ResizeObserver(resizeCanvas);
-
-    resizeObserver.observe(container);
 }
-
 
 
 /* ================= 02. VIDEO CONTROLS ================= */
